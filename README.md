@@ -20,5 +20,5 @@ A secret gist is unlisted, not private: anyone with its link can read the marks.
 Turning sync off keeps your marks. To erase the synced copy, delete the gist called "Quiz sheet sync" on GitHub.
 
 ## Updates
-Replace the files here, then close and reopen the app twice on each device. Your answers stay.
+Replace the files here, then close and reopen the app twice on each device. Your answers stay. 
 If you change the code yourself, also raise the number in `V` at the top of `sw.js`.
