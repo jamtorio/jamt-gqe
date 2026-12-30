@@ -17,7 +17,7 @@ Marks, picture flags and export history are kept in a secret gist. Questions and
 
 A secret gist is unlisted, not private: anyone with its link can read the marks. The token stays on each device. If you lose a device, delete the token on GitHub.
 
-Turning sync off keeps your marks. To erase the synced copy, delete the gist called "Quiz sheet sync" on GitHub.
+Turning sync off keeps your marks. To erase the synced copy, delete the gist called "Quiz sheet sync" on GitHub
 
 ## Updates
 Replace the files here, then close and reopen the app twice on each device. Your answers stay. 
