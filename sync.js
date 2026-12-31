@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- optional sync through a secret GitHub gist ----------
-   Sends marks, picture flags and what was exported. Never sends questions, answers or anything typed.
+   Sends marks, picture flags, sub-domain changes, card picks and what was exported. Never sends questions, answers or anything typed.
    One gist file per round, so files stay small. Every device merges: the newer change wins. */
 const API='https://api.github.com',HEAD='quizsheet.json',fileOf=r=>`quizsheet-${r}.json`,roundOf=id=>id.split('.')[0];
 let syT,syBusy=false,syAgain=false;
@@ -22,10 +22,12 @@ const headText=()=>JSON.stringify({format:'quizsheet-sync',v:1,lastExport:S.meta
 async function readFile(f){if(!f)return null;let t=f.content;
   if(f.truncated){try{const r=await fetch(f.raw_url,{cache:'no-cache'});if(!r.ok)throw 0;t=await r.text();}catch{throw new SyErr('Could not read all of the synced marks. Sync will try again later.','wait');}}
   try{return JSON.parse(t);}catch{return null;}}
-function pack(){const o={},at=id=>o[roundOf(id)]??={m:{},p:{},e:{}};
+function pack(){const o={},at=id=>o[roundOf(id)]??={m:{},p:{},e:{},s:{},c:{}};
   for(const[i,m]of Object.entries(S.marks))at(i).m[i]=[m.r||0,m.t||0];
   for(const[i,p]of Object.entries(S.pics))at(i).p[i]=[p.v?1:0,p.t||0];
   for(const[i,e]of Object.entries(S.exported))at(i).e[i]=[e.h,e.t||0];
+  for(const[i,x]of Object.entries(S.subs))at(i).s[i]=[x.s||0,x.t||0];
+  for(const[i,x]of Object.entries(S.cards))at(i).c[i]=[x.v?1:0,x.t||0];
   return o;}
 const newer=(a,b)=>!b||a[1]>b[1]||(a[1]===b[1]&&String(a[0])>String(b[0]));
 async function syncOnce(){const c=S.meta.sync;
@@ -36,18 +38,18 @@ async function syncOnce(){const c=S.meta.sync;
   for(const[n,f]of Object.entries(g.files)){const m=n.match(/^quizsheet-(.+)\.json$/);if(m)remote[m[1]]=await readFile(f)||{};}
   const head=await readFile(g.files[HEAD]);if(S.meta.sync!==c)return 0; // turned off while waiting
   // take what is newer there
-  const W={marks:[],pics:[],exported:[]};
-  const OK={marks:v=>[0,'g','s','m'].includes(v[0]),pics:()=>true,exported:v=>typeof v[0]==='string'};
-  const un={marks:v=>({r:v[0]||null,t:v[1]}),pics:v=>({v:!!v[0],t:v[1]}),exported:v=>({h:v[0],t:v[1]})};
+  const W={marks:[],pics:[],exported:[],subs:[],cards:[]};
+  const OK={marks:v=>[0,...ORDER].includes(v[0]),pics:()=>true,cards:()=>true,subs:v=>v[0]===0||/^[A-Z]\d+$/.test(v[0]),exported:v=>typeof v[0]==='string'};
+  const un={marks:v=>({r:v[0]||null,t:v[1]}),pics:v=>({v:!!v[0],t:v[1]}),exported:v=>({h:v[0],t:v[1]}),subs:v=>({s:v[0]||null,t:v[1]}),cards:v=>({v:!!v[0],t:v[1]})};
   const L=pack();
-  for(const[r,f]of Object.entries(remote))for(const[k,s]of[['m','marks'],['p','pics'],['e','exported']])for(const[i,v]of Object.entries(f[k]||{}))
+  for(const[r,f]of Object.entries(remote))for(const[k,s]of[['m','marks'],['p','pics'],['e','exported'],['s','subs'],['c','cards']])for(const[i,v]of Object.entries(f[k]||{}))
     if(Array.isArray(v)&&typeof v[1]==='number'&&OK[s](v)&&newer(v,L[r]?.[k][i])){S[s][i]=un[s](v);W[s].push(i);}
   let ex=false;if(head?.lastExport?.ids&&(!S.meta.lastExport||head.lastExport.t>S.meta.lastExport.t)){S.meta.lastExport=head.lastExport;ex=true;}
-  const got=W.marks.length+W.pics.length+W.exported.length;
-  if(got||ex)await tx(['marks','pics','exported','meta'],(m,p,e,x)=>{for(const[s,o]of[['marks',m],['pics',p],['exported',e]])for(const i of W[s])o.put(S[s][i],i);if(ex)x.put(S.meta.lastExport,'lastExport');});
+  const got=W.marks.length+W.pics.length+W.exported.length+W.subs.length+W.cards.length;
+  if(got||ex)await tx(['marks','pics','exported','subs','cards','meta'],(m,p,e,sb,cd,x)=>{for(const[s,o]of[['marks',m],['pics',p],['exported',e],['subs',sb],['cards',cd]])for(const i of W[s])o.put(S[s][i],i);if(ex)x.put(S.meta.lastExport,'lastExport');});
   // send files where this device has something the gist lacks
   const N=pack(),files={};
-  for(const[r,f]of Object.entries(N))if(['m','p','e'].some(k=>Object.entries(f[k]).some(([i,v])=>newer(v,remote[r]?.[k]?.[i]))))files[fileOf(r)]={content:JSON.stringify(f)};
+  for(const[r,f]of Object.entries(N))if(['m','p','e','s','c'].some(k=>Object.entries(f[k]).some(([i,v])=>newer(v,remote[r]?.[k]?.[i]))))files[fileOf(r)]={content:JSON.stringify(f)};
   if((S.meta.lastExport?.t||0)>(head?.lastExport?.t||0)||!head)files[HEAD]={content:headText()};
   if(Object.keys(files).length)await gh('/gists/'+c.gist,{method:'PATCH',body:JSON.stringify({files})});
   return got+(ex?1:0);}
@@ -66,7 +68,7 @@ const syWhen=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':
 function syncHtml(){const c=S.meta.sync;
   return`<h2>Sync</h2>`+(syOn()?`<p>On. ${c.at?`Last synced ${syWhen(c.at)}.`:'Not synced yet.'}</p>${c.err?`<p class="note">${esc(c.err)}</p>`:''}<button class="btn" id="sn">Sync now</button><button class="link" id="so">Turn sync off</button>`
     :`<p>Share your marks between devices through a secret gist on your GitHub account.</p><form id="sf"><input class="type" id="tk" type="password" placeholder="GitHub token" aria-label="GitHub token" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" style="margin-top:10px" id="sy">Turn on sync</button></form>`)
-  +`<p class="small mute" style="margin-top:8px">Only your marks, picture flags and export history are sent. Questions and typed answers never are, so load the round files on each device.</p>`;}
+  +`<p class="small mute" style="margin-top:8px">Only your marks, picture flags, sub-domain changes, card picks and export history are sent. Update the app on every device before syncing. Questions and typed answers never are, so load the round files on each device.</p>`;}
 function syncWire(){
   if($('#sf'))$('#sf').onsubmit=async e=>{e.preventDefault();const t=$('#tk').value.trim();if(!t)return toast('Paste a token first.');$('#sy').disabled=true;$('#sy').textContent='Connecting…';
     try{await syncStart(t);toast(S.meta.sync.err||'Sync is on');}catch(x){toast(x.k==='auth'?'GitHub didn’t accept that token. It needs the Gists permission, read and write.':x.k==='off'?'You’re offline. Connect, then try again.':x.message);const b=$('#sy');if(b){b.disabled=false;b.textContent='Turn on sync';}return;}render();};
