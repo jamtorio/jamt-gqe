@@ -1,4 +1,4 @@
-/* Quiz sheet, version 5. A written quiz paper: ruled lines, answers in pen blue, and colour only where something has been marked.
+/* Quiz sheet, version 6. A written quiz paper: ruled lines, answers in pen blue, and colour only where something has been marked.
    Teal shades are right answers, orange to red are wrong ones. */
 @font-face{font-family:Literata;src:url(literata.woff2) format("woff2");font-weight:200 900;font-display:swap}
 @font-face{font-family:Literata;src:url(literata-ext.woff2) format("woff2");font-weight:200 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -111,10 +111,15 @@ kbd{display:none;font:600 13px var(--sans);opacity:.75;margin-bottom:1px}
 .tools [aria-pressed=true]{color:var(--pen);font-weight:650}
 .tools button:disabled{text-decoration:none;cursor:default}
 /* sub-domain picker, messages */
-.pick{max-height:52dvh;overflow:auto;margin:12px -8px 0;padding:0 8px}
+.pick{max-height:40dvh;overflow:auto;margin:12px -8px 0;padding:0 8px}
 .pick h3{font:650 15px var(--sans);color:var(--mute);margin:18px 0 2px}
 .pick button{display:block;width:100%;border:0;border-bottom:1px solid var(--rule);background:none;text-align:left;padding:10px 2px;min-height:46px}
 .pick button.on{color:var(--pen);font-weight:700}
+.pick button.on::after{content:"✓";float:right}
+.picked{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.picked button{border:1px solid var(--pen);background:none;color:var(--pen);border-radius:22px;padding:6px 14px;min-height:44px;font-weight:600;font-size:15px;text-align:left}
+.picked button span{margin-left:8px;font-size:18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}dialog .two>.btn.btn{margin:0;width:100%;min-width:0}
 #toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:11px 16px;border-radius:8px;max-width:92vw;width:max-content;opacity:0;pointer-events:none;transition:opacity .15s;z-index:9}
 #toast.on{opacity:1}
 dialog{border:0;border-radius:14px;background:var(--paper);color:var(--ink);width:min(460px,92vw);padding:22px}dialog::backdrop{background:#0b1522a8}

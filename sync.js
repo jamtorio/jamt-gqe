@@ -39,7 +39,7 @@ async function syncOnce(){const c=S.meta.sync;
   const head=await readFile(g.files[HEAD]);if(S.meta.sync!==c)return 0; // turned off while waiting
   // take what is newer there
   const W={marks:[],pics:[],exported:[],subs:[],cards:[]};
-  const OK={marks:v=>[0,...ORDER].includes(v[0]),pics:()=>true,cards:()=>true,subs:v=>v[0]===0||/^[A-Z]\d+$/.test(v[0]),exported:v=>typeof v[0]==='string'};
+  const OK={marks:v=>[0,...ORDER].includes(v[0]),pics:()=>true,cards:()=>true,subs:v=>v[0]===0||/^[A-Z]\d+(,[A-Z]\d+)*$/.test(v[0]),exported:v=>typeof v[0]==='string'};
   const un={marks:v=>({r:v[0]||null,t:v[1]}),pics:v=>({v:!!v[0],t:v[1]}),exported:v=>({h:v[0],t:v[1]}),subs:v=>({s:v[0]||null,t:v[1]}),cards:v=>({v:!!v[0],t:v[1]})};
   const L=pack();
   for(const[r,f]of Object.entries(remote))for(const[k,s]of[['m','marks'],['p','pics'],['e','exported'],['s','subs'],['c','cards']])for(const[i,v]of Object.entries(f[k]||{}))

@@ -27,7 +27,8 @@ function index(){
   return rs;
 }
 const needsPic=q=>!!S.pics[q.id]?.v; // only your own call takes a question out
-const sub=q=>S.subs[q.id]?.s||q.s;
+const subs=q=>(S.subs[q.id]?.s||q.s).split(','); // one or more ids; several are stored as 'S12,W3'
+const areaOf=q=>subs(q).map(x=>AREA[x]).filter(Boolean);
 const mark=q=>{const m=S.marks[q.id];return m&&m.r?m.r:null;};
 const counts=qs=>{const o={g:0,s:0,l:0,a:0,m:0,n:0,right:0,total:0,pic:0};for(const q of qs){if(needsPic(q)){o.pic++;continue;}o.total++;const r=mark(q);if(r){o[r]++;o.n++;if(right(r))o.right++;}}return o;};
 const pct=c=>c.n?Math.round(100*c.right/c.n)+'%':'–';
@@ -145,19 +146,19 @@ V.sheet=()=>{index();const s=sheets()[route.k];if(!s)return go('sets');const qs=
 /* ---------- Marking: a fresh page, or one opened again later ---------- */
 const typedOf=q=>mark(q)?S.marks[q.id].y||'':(typed()[q.id]||'').trim();
 const suggest=q=>check(typed()[q.id]||'',q)||(q.p?null:'m'); // a blank picture question waits for your call
-function cardHtml(q){const p=needsPic(q),r=p?null:mark(q),sg=p||r?null:suggest(q),y=typedOf(q),st=SETS[q.set],a=AREA[sub(q)],ch=S.subs[q.id]?.s,now=r||sg,ex=!!S.exported[q.id],wrong=now&&!right(now),pickd=!!S.cards[q.id]?.v||(r&&also().includes(r));
+function cardHtml(q){const p=needsPic(q),r=p?null:mark(q),sg=p||r?null:suggest(q),y=typedOf(q),st=SETS[q.set],a=areaOf(q),ch=S.subs[q.id]?.s,now=r||sg,ex=!!S.exported[q.id],wrong=now&&!right(now),pickd=!!S.cards[q.id]?.v||!!(r&&also().includes(r));
   const alts=q.alt.filter(x=>norm(x)!==norm(q.a)&&!norm(q.a).includes(norm(x)));
-  return`<article class="mk${p?' out':''}" data-id="${esc(q.id)}"><div class="said"><p class="where" >${esc(CATN[q.c])} ${q.n}${sheets()[route.k]?.type==='mix'?`. ${esc(st.name)}`:''}</p><p class="q">${esc(q.q)}</p>${p?'<p class="pn">Picture needed. Left out of scores and cards.</p>':picNote(q)}
+  return`<article class="mk${p?' out':''}" data-id="${esc(q.id)}"><div class="said"><p class="where" >${esc(CATN[q.c])} ${q.n}${sheets()[route.k]?.type==='mix'?`. ${esc(st.name)}`:''}</p><p class="q">${esc(q.q)}</p>${p?'<p class="pn">Picture needed. Left out of scores, and only carded if you say so.</p>':picNote(q)}
   <div class="ans"><p class="a">${esc(q.a)}</p>${alts.length?`<p class="small mute">Also accept: ${alts.map(esc).join('; ')}</p>`:''}<p class="you">${y?`You wrote: <b>${esc(y)}</b>`:'<span class="mute">You left this blank</span>'}</p></div></div><div class="judge">
   ${p?'':`<div class="scale${r?' scored':''}" role="group" aria-label="Mark question ${q.n}">${ORDER.map((k,i)=>`<button class="${k}${r===k?' on':sg===k?' hint':''}" data-m="${k}" aria-pressed="${r===k}"><kbd>${i+1}</kbd>${MARK[k]}</button>`).join('')}</div>`}
-  <div class="tools"><button data-sub>${a?esc(a.c+': '+a.name):'No sub-domain'}${ch?' (changed)':''}</button>${p?'':`<button data-card${ex||wrong?' disabled':` aria-pressed="${pickd}"`}>${ex?'Already in Anki export':wrong?'Will be carded':pickd?'Carded, tap to undo':'Card this too'}</button>`}<button data-pic>${p?'Bring it back':'Picture needed'}</button></div></div></article>`;}
+  <div class="tools"><button data-sub>${a.length?a.map(x=>esc(x.c+': '+x.name)).join('<br>'):'No sub-domain'}${ch?' (changed)':''}</button>${`<button data-card${ex||wrong?' disabled':` aria-pressed="${pickd}"`}>${ex?'Already in Anki export':wrong?'Will be carded':pickd?'Carded, tap to undo':p?'Card this anyway':'Card this too'}</button>`}<button data-pic>${p?'Bring it back':'Picture needed'}</button></div></div></article>`;}
 async function commit(L){const t=Date.now(); // [[question, mark]]
   for(const[q,r]of L){const y=mark(q)?S.marks[q.id].y:typedOf(q);S.marks[q.id]={r,t,...(y?{y}:{})};if(S.pics[q.id]?.v)S.pics[q.id]={v:false,t};}
   await tx(['marks','pics'],(m,p)=>{for(const[q]of L){m.put(S.marks[q.id],q.id);if(S.pics[q.id])p.put(S.pics[q.id],q.id);}}).then(()=>poke(8000)).catch(()=>toast('Could not save on this phone. Free up space, then back up.'));}
 let act=0;
 V.mark=()=>{index();const s=route.k?sheets()[route.k]:null;if(route.k&&!s)return go('sets');const ids=route.ids.filter(i=>Q[i]);if(!ids.length)return go('sets');
   app.innerHTML=`<div class="top"><button id="stop">${s?'Stop':'Back'}</button><span class="small mute" id="cnt"></span></div><h1>${s?'Mark your answers':'Review'}</h1><p class="mute small">${esc((route.name||'').replace(/^mix/,'Mix'))}. ${s?'An outlined mark is the app’s guess. Change any that are off, then finish.':'Tap a mark to change it.'}</p>
-  <p class="keys">1 to 5: mark. ↑ ↓: move. C: card. D: sub-domain. P: picture needed. Enter: finish.</p>
+  <p class="keys">1 to 5: mark. ↑ ↓: move. C: card. D: sub-domains. P: picture needed. Enter: finish.</p>
   <div id="cards">${ids.map(i=>cardHtml(Q[i])).join('')}</div><button class="btn main" id="fin" style="margin-top:18px">${s?'Finish marking':'Done'}</button>`;
   const el=id=>app.querySelector(`[data-id="${CSS.escape(id)}"]`);
   const cnt=()=>{const c=counts(ids.map(i=>Q[i]));$('#cnt').textContent=s?`${c.n+c.pic} of ${ids.length} marked`:`${c.right} of ${c.n} right`;$('.top').style.setProperty('--p',s?(c.n+c.pic)/ids.length:0);};
@@ -165,7 +166,7 @@ V.mark=()=>{index();const s=route.k?sheets()[route.k]:null;if(route.k&&!s)return
   const redraw=id=>{const e=el(id),f=document.activeElement,k=e.contains(f)?['data-m','data-sub','data-card','data-pic'].find(a=>f.hasAttribute(a)):null,v=k&&f.getAttribute(k);e.outerHTML=cardHtml(Q[id]);if(k)el(id).querySelector(`[${k}${v?`="${v}"`:''}]`)?.focus({preventScroll:true});cnt();setAct(ids.indexOf(id));};
   const doMark=(id,r)=>{commit([[Q[id],r]]);redraw(id);};
   const doPic=id=>{const q=Q[id];S.pics[id]={v:!needsPic(q),t:Date.now()};put('pics',id,S.pics[id]).catch(()=>{});poke(8000);redraw(id);};
-  const doCard=id=>{const q=Q[id],b=el(id).querySelector('[data-card]');if(!b||b.disabled)return;if(mark(q)&&also().includes(mark(q)))return toast(`Every ${MARK[mark(q)].toLowerCase()} is carded. Change that in Results.`);
+  const doCard=id=>{const q=Q[id],b=el(id).querySelector('[data-card]');if(!b||b.disabled)return;if(!needsPic(q)&&mark(q)&&also().includes(mark(q)))return toast(`Every ${MARK[mark(q)].toLowerCase()} is carded. Change that in Results.`);
     S.cards[id]={v:!S.cards[id]?.v,t:Date.now()};put('cards',id,S.cards[id]).catch(()=>{});poke(8000);redraw(id);};
   const doSub=async id=>{const v=await pickSub(Q[id]);if(v===undefined)return;S.subs[id]={s:v===Q[id].s?null:v,t:Date.now()};put('subs',id,S.subs[id]).catch(()=>{});poke(8000);redraw(id);};
   const fin=async()=>{if(!s)return leave();const todo=ids.map(i=>Q[i]).filter(q=>!mark(q)&&!needsPic(q)),stuck=todo.filter(q=>!suggest(q));
@@ -181,13 +182,19 @@ V.mark=()=>{index();const s=route.k?sheets()[route.k]:null;if(route.k&&!s)return
     else if(k==='c')doCard(id);else if(k==='p')doPic(id);else if(k==='d')doSub(id);else if(k==='enter'&&!e.target.closest('button'))fin();else return;e.preventDefault();};
 };
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat&&e.key==='Enter'||$('#dlg').open||e.target.matches('input'))return;route.key?.(e);});
-/* change a sub-domain: resolves to an id, or undefined if closed */
-function pickSub(q){return new Promise(ok=>{const d=$('#dlg'),cur=sub(q),done=v=>{d.close();ok(v);};
-  const cats=[...MAP].sort((a,b)=>(b.id===cur[0])-(a.id===cur[0])||(b.id===q.c)-(a.id===q.c));
-  d.innerHTML=`<h2>Change sub-domain</h2><input class="type" id="pf" placeholder="Search" aria-label="Search sub-domains" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><div class="pick" id="pl"></div><button class="btn" style="margin-top:12px" data-n>Cancel</button>`;
-  const draw=()=>{const w=norm($('#pf').value).split(' ').filter(Boolean);$('#pl').innerHTML=cats.map(c=>{const L=c.groups.flatMap(g=>g.subs.filter(x=>w.every(t=>norm(c.name+' '+g.name+' '+x.name).includes(t))).map(x=>`<button data-v="${x.id}"${x.id===cur?' class="on"':''}>${esc(x.name)} <span class="small mute">${g.name===x.name?'':esc(g.name)}${x.id===cur?' (now)':x.id===q.s?' (original)':''}</span></button>`));return L.length?`<h3>${esc(c.name)}</h3>${L.join('')}`:'';}).join('')||'<p class="mute" style="padding:12px 4px">No match.</p>';};
-  draw();$('#pf').oninput=()=>{draw();$('#pl').scrollTop=0;};$('#pf').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=$('#pl').querySelector('button');if(b&&$('#pf').value.trim())done(b.dataset.v);}};
-  $('#pl').onclick=e=>{const b=e.target.closest('[data-v]');if(b)done(b.dataset.v);};d.querySelector('[data-n]').onclick=()=>done(undefined);d.oncancel=()=>ok(undefined);d.showModal();if(!matchMedia('(pointer:fine)').matches)d.querySelector('[data-n]').focus({preventScroll:true});});}
+/* change the sub-domains: resolves to 'id' or 'id,id', or undefined if closed */
+function pickSub(q){return new Promise(ok=>{const d=$('#dlg'),done=v=>{d.close();ok(v);};let on=subs(q).filter(x=>AREA[x]);
+  const cats=[...MAP].sort((a,b)=>(b.id===(on[0]||q.s)[0])-(a.id===(on[0]||q.s)[0])||(b.id===q.c)-(a.id===q.c));
+  d.innerHTML=`<h2>Sub-domains</h2><p class="small mute" style="margin:0 0 8px">Pick one or more. The question counts in each.</p><div class="picked" id="po"></div><input class="type" id="pf" placeholder="Search to add" aria-label="Search sub-domains" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><div class="pick" id="pl"></div><div class="two"><button class="btn" data-n>Cancel</button><button class="btn main" data-y>Save</button></div>`;
+  const draw=()=>{const w=norm($('#pf').value).split(' ').filter(Boolean);
+    $('#po').innerHTML=on.map(x=>`<button data-v="${x}" aria-label="Remove ${esc(AREA[x].name)}">${esc(AREA[x].name)}<span aria-hidden="true">×</span></button>`).join('')||'<p class="small mute" style="margin:0">None picked yet.</p>';
+    $('#pl').innerHTML=cats.map(c=>{const L=c.groups.flatMap(g=>g.subs.filter(x=>w.every(t=>norm(c.name+' '+g.name+' '+x.name).includes(t))).map(x=>{const y=on.includes(x.id);return`<button data-v="${x.id}" aria-pressed="${y}"${y?' class="on"':''}><span>${esc(x.name)} <span class="small mute">${g.name===x.name?'':esc(g.name)}${x.id===q.s?' (original)':''}</span></span></button>`;}));return L.length?`<h3>${esc(c.name)}</h3>${L.join('')}`:'';}).join('')||'<p class="mute" style="padding:12px 4px">No match.</p>';
+    d.querySelector('[data-y]').disabled=!on.length;};
+  const flip=v=>{on=on.includes(v)?on.filter(x=>x!==v):[...on,v];const y=$('#pl').scrollTop;draw();$('#pl').scrollTop=y;},save=()=>{if(on.length)done(on.join());};
+  draw();$('#pf').oninput=()=>{draw();$('#pl').scrollTop=0;};
+  $('#pf').onkeydown=e=>{if(e.key!=='Enter'||e.isComposing)return;e.preventDefault();if(!$('#pf').value.trim())return save();const b=$('#pl').querySelector('button:not(.on)');if(b){$('#pf').value='';flip(b.dataset.v);$('#pl').scrollTop=0;}};
+  $('#pl').onclick=$('#po').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const at=e.currentTarget.id,v=b.dataset.v;flip(v);(document.querySelector(`#${at} [data-v="${v}"]`)||d.querySelector('[data-n]')).focus({preventScroll:true});};
+  d.querySelector('[data-y]').onclick=save;d.querySelector('[data-n]').onclick=()=>done(undefined);d.oncancel=()=>ok(undefined);d.showModal();if(!matchMedia('(pointer:fine)').matches)d.querySelector('[data-n]').focus({preventScroll:true});else $('#pf').focus();});}
 V.done=()=>{index();const s=route.sh;if(!s)return go('sets');const c=counts(route.ids.map(i=>Q[i]).filter(Boolean)),left=pool(s).length;let nx=null;
   if(left)nx=[`Next ${Math.min(left,size()||left)} questions`,s];
   else if(s.type==='set'){const cs=[...new Set(SETS[s.id].q.map(q=>q.c))],i=cs.indexOf(s.cat),n=[...cs.slice(i+1),...cs.slice(0,i)].find(k=>pool({type:'set',id:s.id,cat:k}).length);if(n)nx=[`Next: ${CATN[n]}`,{type:'set',id:s.id,cat:n}];}
@@ -199,11 +206,11 @@ V.done=()=>{index();const s=route.sh;if(!s)return go('sets');const c=counts(rout
 
 /* ---------- Results ---------- */
 function areas(){ // sub-domains stand alone once they have FINE answers; the rest of a group is pooled
-  const by={};for(const q of Object.values(Q)){const r=mark(q);if(!r||needsPic(q)||!AREA[sub(q)])continue;(by[sub(q)]=by[sub(q)]||[]).push([q,r]);}
+  const by={};for(const q of Object.values(Q)){const r=mark(q);if(!r||needsPic(q))continue;for(const a of areaOf(q))(by[a.id]=by[a.id]||[]).push([q,r]);}
   const out=[];
   for(const c of MAP)for(const g of c.groups){const rest=[];let fine=0;
-    const mk=(name,subs,sub)=>{const o={name,cat:c.name,group:g.name,sub,g:0,s:0,l:0,a:0,m:0,n:0,right:0,w:0,slip:0,easy:0,ew:0,base:0,z:1};
-      for(const x of subs){o.base+=BASE.n[x.id]||0;for(const[q,r]of by[x.id]||[]){o[r]++;o.n++;if(right(r))o.right++;if(r!=='g'){const w=LOSS[r];o.w+=w;o.slip++;o.ew+=w*[0,1,.6,.25][q.e];if(q.e===1)o.easy++;}}}
+    const mk=(name,subs,sub)=>{const o={name,cat:c.name,group:g.name,sub,g:0,s:0,l:0,a:0,m:0,n:0,right:0,w:0,slip:0,easy:0,ew:0,base:0,z:1},seen=new Set(); // a question with two sub-domains in one pooled area counts once
+      for(const x of subs){o.base+=BASE.n[x.id]||0;for(const[q,r]of by[x.id]||[]){if(seen.has(q.id))continue;seen.add(q.id);o[r]++;o.n++;if(right(r))o.right++;if(r!=='g'){const w=LOSS[r];o.w+=w;o.slip++;o.ew+=w*[0,1,.6,.25][q.e];if(q.e===1)o.easy++;}}}
       const n=subs.length;o.z=n>3?3:Math.min(3,Math.max(...subs.map(x=>x.z))+(n>1&&subs.every(x=>x.z<3)?.5:0));if(o.n)out.push(o);};
     for(const x of g.subs)if((by[x.id]||[]).length>=FINE){mk(x.name,[x],true);fine++;}else rest.push(x);
     if(rest.length)mk(fine?g.name+', other':g.name,rest,false);}
@@ -215,17 +222,17 @@ function areas(){ // sub-domains stand alone once they have FINE answers; the re
 }
 let openAll={};
 V.results=()=>{const rs=index();if(!rs.length)return go('sets');const c=counts(Object.values(Q));
-  if(!c.n){app.innerHTML=`<h1>Results</h1><p>Answer some questions and your scores and weak spots show up here.</p><button class="btn main" data-go="sets">Pick a set</button>`;return;}
+  if(!c.n&&!toExport().length){app.innerHTML=`<h1>Results</h1><p>Answer some questions and your scores and weak spots show up here.</p><button class="btn main" data-go="sets">Pick a set</button>`;return;}
   const A=areas(),weak=A.filter(o=>o.n>=MINA&&o.slip>0).sort((a,b)=>b.weak-a.weak),fruit=A.filter(o=>o.fruit>0).sort((a,b)=>b.fruit-a.fruit),thin=A.filter(o=>o.n<MINA).length;
   const f=x=>x<.95?'less than once':x<1.5?'about once':'about '+Math.round(x)+' times';
   const list=(k,arr,fn,n)=>arr.slice(0,openAll[k]?999:n).map(fn).join('')+(arr.length>n?`<button class="link" data-more="${k}">${openAll[k]?'Show fewer':`Show all ${arr.length}`}</button>`:'');
   const nx=toExport().length;
-  app.innerHTML=`<h1>${pct(c)} right</h1><p>${c.right} right out of ${c.n} answered. ${tally(c)}.</p>${bar(c)}${KEY}<div class="cols flip"><div>
+  app.innerHTML=`<h1>${c.n?pct(c)+' right':'Results'}</h1><p>${c.n?`${c.right} right out of ${c.n} answered. ${tally(c)}.`:'Nothing scored yet.'}</p>${bar(c)}${KEY}<div class="cols flip"><div>
   <h2>Low-hanging fruit</h2><p class="small mute">Comes up often in WQC and OQL, looks easy, small to learn, and you've slipped on it more than once.</p>${fruit.length?list('f',fruit,o=>`<div class="area"><b>${esc(o.name)}</b><span class="small mute">${esc(o.cat)}</span><p class="small" style="margin:4px 0 0">${tally({...o,g:0})}${o.easy?`, ${o.easy} of them easy-looking`:''}. Comes up ${f(o.per)} a championship. ${['','Small','Medium-sized','Large'][Math.round(o.z)]} area.</p></div>`,5):'<p>Nothing yet. An area needs at least two slips.</p>'}
   <h2>Weak spots</h2>${weak.length?list('w',weak,o=>`<div class="area"><div class="row"><b>${esc(o.name)}</b><span class="n small">${o.right} of ${o.n} right</span></div><span class="small mute">${esc(o.cat)}${o.sub?', '+esc(o.group):''}</span>${bar(o)}</div>`,8):`<p>Areas are listed after ${MINA} answers.</p>`}
   ${thin?`<p class="small mute" style="margin-top:10px">${pl(thin,'more area')} with fewer than ${MINA} answers. Finer sub-domains split out at ${FINE}.</p>`:''}</div>
   <div><h2>By category</h2>${Object.entries(CATN).map(([k,n])=>{const x=counts(Object.values(Q).filter(q=>q.c===k));return`<div class="score"><div class="row"><span>${esc(n)}</span><span class="n">${x.n?`${x.right} of ${x.n}, ${pct(x)}`:'Not started'}</span></div>${bar(x)}</div>`;}).join('')}
-  <h2>Anki</h2><p>${nx?`${pl(nx,'question')} ready to export.`:'Nothing new to export.'} Everything you got wrong is carded, plus any right answer you tapped Card on.</p>
+  <h2>Anki</h2><p>${nx?`${pl(nx,'question')} ready to export.`:'Nothing new to export.'} Everything you got wrong is carded, plus any right answer or picture question you tapped Card on.</p>
   <p class="small mute" style="margin-bottom:6px">Also card every:</p><div class="chips">${['s','l'].map(k=>`<button class="chip" data-also="${k}" aria-pressed="${also().includes(k)}">${MARK[k]}</button>`).join('')}</div>
   <button class="btn main" id="ex"${nx?'':' disabled'}>Export for Anki</button>${S.meta.lastExport?.ids?.length?'<button class="link" id="re">Send the last export file again</button>':''}</div></div>`;
   app.querySelectorAll('[data-also]').forEach(b=>b.onclick=()=>{const k=b.dataset.also,a=also();S.meta.also=a.includes(k)?a.filter(x=>x!==k):[...a,k];put('meta','also',S.meta.also);const y=scrollY;V.results();scrollTo(0,y);});
@@ -234,14 +241,14 @@ V.results=()=>{const rs=index();if(!rs.length)return go('sets');const c=counts(O
 };
 
 /* ---------- Anki ---------- */
-const also=()=>S.meta.also||[],carded=q=>{const r=mark(q);return!!r&&(!right(r)||also().includes(r)||!!S.cards[q.id]?.v);};
+const also=()=>S.meta.also||[],carded=q=>{if(needsPic(q))return!!S.cards[q.id]?.v;const r=mark(q);return!!r&&(!right(r)||also().includes(r)||!!S.cards[q.id]?.v);};
 function toExport(){const seen=new Set(Object.values(S.exported).map(x=>x.h)),o=[];
-  for(const q of Object.values(Q)){if(carded(q)&&!needsPic(q)&&!S.exported[q.id]&&!seen.has(q.h)){seen.add(q.h);o.push(q);}}return o;}
+  for(const q of Object.values(Q)){if(carded(q)&&!S.exported[q.id]&&!seen.has(q.h)){seen.add(q.h);o.push(q);}}return o;}
 const cell=s=>esc(s).replace(/[\t\r\n]+/g,' ');
 const stamp=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;};
 function ankiFile(qs,t){const L=['#separator:tab','#html:true','#notetype:GQE question','#deck:GQE','#columns:ID\tQuestion\tAnswer\tSub-domain\tCategory\tSource\tMark'];
-  for(const q of qs){const a=AREA[sub(q)],s=SETS[q.set],alt=q.alt.filter(x=>norm(x)!==norm(q.a)&&!norm(q.a).includes(norm(x)));
-    L.push([q.id,q.q,q.a+(alt.length?` (also: ${alt.join('; ')})`:''),a?a.name:'',a?a.c:CATN[q.c],`${s.roundName}, ${s.name}, ${CATN[q.c]} ${q.n}`,MARK[mark(q)]||''].map(cell).join('\t'));}
+  for(const q of qs){const a=areaOf(q),s=SETS[q.set],alt=q.alt.filter(x=>norm(x)!==norm(q.a)&&!norm(q.a).includes(norm(x)));
+    L.push([q.id,q.q,q.a+(alt.length?` (also: ${alt.join('; ')})`:''),a.map(x=>x.name).join('; '),[...new Set(a.map(x=>x.c))].join('; ')||CATN[q.c],`${s.roundName}, ${s.name}, ${CATN[q.c]} ${q.n}`,needsPic(q)?'Picture needed':MARK[mark(q)]||''].map(cell).join('\t'));}
   return[`gqe_anki_${stamp(t)}.txt`,L.join('\n')+'\n','text/plain'];}
 async function exportAnki(){const qs=toExport();if(!qs.length)return;const t=Date.now(),f=ankiFile(qs,t);if(!await save(...f))return;
   S.meta.lastExport={t,ids:qs.map(q=>q.id)};await tx(['exported','meta'],(o,m)=>{for(const q of qs){S.exported[q.id]={t,h:q.h};o.put(S.exported[q.id],q.id);}m.put(S.meta.lastExport,'lastExport');});poke(200);toast(`Exported ${pl(qs.length,'question')}`);render();}
@@ -257,7 +264,7 @@ V.data=()=>{const rs=index(),n=Object.values(S.marks).filter(m=>m.r).length;
   ${syncHtml()}
   <h2>Backup</h2><p>${n?`${pl(n,'answer')} saved. ${S.meta.backup?`Last backup ${new Date(S.meta.backup).toLocaleDateString()}.`:'Not backed up yet.'}`:'Nothing to back up yet.'}</p>
   <button class="btn" id="bk"${n||Object.keys(S.pics).length?'':' disabled'}>Back up progress</button><button class="btn" id="rs">Restore a backup</button>
-  <p class="small mute" style="margin-top:8px">The backup holds your marks, card picks and sub-domain changes${Object.values(S.subs).filter(x=>x.s).length?` (${Object.values(S.subs).filter(x=>x.s).length})`:''}, not the questions. Restoring adds to what's here and keeps the newer mark where both have one.</p><p class="small mute" id="ver">Version 5</p>`;
+  <p class="small mute" style="margin-top:8px">The backup holds your marks, card picks and sub-domain changes${Object.values(S.subs).filter(x=>x.s).length?` (${Object.values(S.subs).filter(x=>x.s).length})`:''}, not the questions. Restoring adds to what's here and keeps the newer mark where both have one.</p><p class="small mute" id="ver">Version 6</p>`;
   $('#load').onclick=$('#rs').onclick=pick;syncWire();
   $('#bk').onclick=async()=>{const t=Date.now(),o={format:'quizsheet-backup',v:1,t,marks:S.marks,pics:S.pics,exported:S.exported,subs:S.subs,cards:S.cards,lastExport:S.meta.lastExport||null};
     if(await save(`quizsheet_backup_${stamp(t)}.json`,JSON.stringify(o),'application/json')){S.meta.backup=t;put('meta','backup',t);toast('Backup saved');render();}};
