@@ -23,6 +23,9 @@ Turning sync off keeps your marks. To erase the synced copy, delete the gist cal
 Replace the files here, then close and reopen the app twice on each device. Your answers stay.
 If you change the code yourself, also raise the number in `V` at the top of `sw.js`.
 
+## Fonts
+Literata and Atkinson Hyperlegible Next, both under the SIL Open Font License (`font-licenses.txt`). If a font file is missing, the app uses the device's own fonts.
+
 ## Keys
 - Answering: **Enter** next question, **Shift+Enter** previous, **Ctrl+Enter** check the page.
 - Marking: **1** solid, **2** educated guess, **3** lucky stab, **4** almost had it, **5** missed. **↑ ↓** move, **C** card it, **D** change the sub-domain, **P** picture needed, **Enter** finish the page.

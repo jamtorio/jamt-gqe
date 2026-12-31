@@ -63,7 +63,7 @@ function go(v,x={}){route={v,...x};if(v==='results'||v==='data')poke(200);render
 document.addEventListener('pointerdown',()=>$('#toast').classList.remove('on'));
 const TABS=[['sets','Sets'],['mix','Mix'],['results','Results'],['data','Files']];
 function render(){
-  document.body.classList.toggle('play',['sheet','mark','done'].includes(route.v));
+  document.body.dataset.v=route.v;document.body.classList.toggle('play',['sheet','mark','done'].includes(route.v));
   const cur={set:'sets',sheet:'',mark:'',done:''}[route.v]??route.v;
   $('#nav').innerHTML=TABS.map(([k,n])=>`<button data-go="${k}"${k===cur?' aria-current="page"':''}>${n}</button>`).join('');
   V[route.v]();
@@ -79,15 +79,15 @@ const sizeWire=()=>app.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>
 V.sets=()=>{const rs=index();
   if(!rs.length){app.innerHTML=`<h1>Load your first round</h1><p>Your questions aren't in this app. Pick the round file you saved on this phone, and it stays here for offline use.</p><button class="btn main" id="load">Load round file</button><p class="mute small" style="margin-top:14px">Moving from another phone? Load the round files first, then restore your backup in Files.</p>`;$('#load').onclick=pick;return;}
   const last=Object.values(sheets()).filter(s=>s.shown||pool(s).length).sort((a,b)=>b.t-a.t)[0];
-  app.innerHTML=`<h1>Sets</h1>${S.meta.sync?.k==='auth'?`<p class="note">Sync has stopped. ${esc(S.meta.sync.err)}</p>`:''}${last?`<button class="btn main" id="res">Resume ${esc(title(last))}</button>`:''}`+rs.map(r=>`<h2>${esc(r.name)}</h2>`+r.sets.map(s=>{const c=counts(s.q),d=c.n===c.total;return`<button class="set${d?' done':''}" data-go="set" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span class="by">${esc(s.by)}. ${c.n?`${c.n} of ${c.total} answered, ${pct(c)} right`:pl(c.total,'question')}</span>${mini(s)}</button>`;}).join('')).join('');
+  app.innerHTML=`<h1>Sets</h1>${S.meta.sync?.k==='auth'?`<p class="note">Sync has stopped. ${esc(S.meta.sync.err)}</p>`:''}${last?`<button class="btn main" id="res">Resume ${esc(title(last))}</button>`:''}`+rs.map(r=>`<h2 class="round">${esc(r.name)}</h2><div class="sets">`+r.sets.map(s=>{const c=counts(s.q),d=c.n===c.total,nm=s.name.replace(/: (.+)$/,(m,x)=>r.name.endsWith(x)?'':m);return`<button class="set${d?' done':''}" data-go="set" data-id="${esc(s.id)}"><span class="row"><b>${esc(nm)}</b><span class="n">${c.n?`${d?'':`${c.n} of ${c.total}, `}${pct(c)} right`:c.total}</span></span>${c.n?mini(s):''}</button>`;}).join('')+'</div>').join('');
   if(last)$('#res').onclick=()=>open_(last.k);
 };
 V.set=()=>{const s=SETS[route.id];if(!s)return go('sets');const c=counts(s.q),cs=[...new Set(s.q.map(q=>q.c))];
-  app.innerHTML=`<button class="link" data-go="sets">Back to sets</button><h1>${esc(s.name)}</h1><p class="mute">${esc(s.by)}. ${esc(s.roundName)}.</p>
-  <h2>Pick a category</h2>${cs.map(k=>{const x=counts(s.q.filter(q=>q.c===k)),sh=sheets()[s.id+'|'+k],busy=sh?.shown||sh?.ids?.some(i=>typed()[i]);return`<button class="cat" data-c="${k}"><span class="row"><b>${esc(CATN[k])}</b><span class="n">${sh?.shown?'Finish marking':x.n===x.total?`${x.right} of ${x.n}, ${pct(x)}`:busy?'Continue':x.n?`${x.right} of ${x.n}, ${x.total-x.n} left`:'Start'}</span></span>${bar(x)}</button>`;}).join('')}
-  ${KEY}<p><b>Whole set:</b> ${c.n?`${c.right} of ${c.n} right, ${pct(c)}. ${tally(c)}.`:'not started.'}${c.pic?` ${pl(c.pic,'picture question')} left out.`:''}</p>${sizeHtml()}
-  <h2>Questions</h2><p class="small mute">Tap a coloured number to see it again and change its mark.</p>${cs.map(k=>`<p style="margin:12px 0 6px"><b>${esc(CATN[k])}</b></p><div class="sheet big">${s.q.filter(q=>q.c===k).map(q=>{const p=needsPic(q),r=mark(q);return`<button class="${p?'p':r||''}" data-q="${esc(q.id)}" aria-label="Question ${q.n}, ${p?'picture needed':r?MARK[r]:'not answered'}">${q.n}</button>`;}).join('')}</div>`).join('')}
-  ${c.n?`<button class="link danger" id="clr" style="margin-top:18px">Clear my answers for this set</button>`:''}`;
+  app.innerHTML=`<button class="link" data-go="sets">Back to sets</button><h1>${esc(s.name)}</h1><p class="mute">${s.name.startsWith(s.by)?'':esc(s.by)+'. '}${esc(s.roundName)}.</p>
+  <div class="cols"><div><h2>Pick a category</h2>${cs.map(k=>{const x=counts(s.q.filter(q=>q.c===k)),sh=sheets()[s.id+'|'+k],busy=sh?.shown||sh?.ids?.some(i=>typed()[i]);return`<button class="cat" data-c="${k}"><span class="row"><b>${esc(CATN[k])}</b><span class="n">${sh?.shown?'Finish marking':x.n===x.total?`${x.right} of ${x.n}, ${pct(x)}`:busy?'Continue':x.n?`${x.right} of ${x.n}, ${x.total-x.n} left`:'Start'}</span></span>${bar(x)}</button>`;}).join('')}
+  ${KEY}<p><b>Whole set:</b> ${c.n?`${c.right} of ${c.n} right, ${pct(c)}. ${tally(c)}.`:'not started.'}${c.pic?` ${pl(c.pic,'picture question')} left out.`:''}</p>${sizeHtml()}</div>
+  <div><h2>Questions</h2><p class="small mute">Tap a coloured number to see it again and change its mark.</p>${`<div class="grids">`+cs.map(k=>`<div><p style="margin:12px 0 6px"><b>${esc(CATN[k])}</b></p><div class="sheet big">${s.q.filter(q=>q.c===k).map(q=>{const p=needsPic(q),r=mark(q);return`<button class="${p?'p':r||''}" data-q="${esc(q.id)}" aria-label="Question ${q.n}, ${p?'picture needed':r?MARK[r]:'not answered'}">${q.n}</button>`;}).join('')}</div></div>`).join('')+'</div>'}
+  ${c.n?`<button class="link danger" id="clr" style="margin-top:18px">Clear my answers for this set</button>`:''}</div></div>`;
   sizeWire();
   const review=(k,at)=>go('mark',{ids:s.q.filter(q=>q.c===k&&(mark(q)||needsPic(q))).map(q=>q.id),back:s.id,at,name:CATN[k]+', '+s.name});
   app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c,x=counts(s.q.filter(q=>q.c===k));x.n===x.total&&!sheets()[s.id+'|'+k]?.shown?review(k):start({type:'set',id:s.id,cat:k});});
@@ -101,7 +101,7 @@ V.set=()=>{const s=SETS[route.id];if(!s)return go('sets');const c=counts(s.q),cs
 let mix={cats:[],size:20};
 V.mix=()=>{index();if(!Object.keys(Q).length)return go('sets');
   const free=()=>Object.values(Q).filter(q=>!mark(q)&&!needsPic(q)&&(!mix.cats.length||mix.cats.includes(q.c)));const n=free().length;
-  app.innerHTML=`<h1>Mix by category</h1><p>Unanswered questions from every round on this phone, shuffled. Answers count towards their own sets too.</p>
+  app.innerHTML=`<h1>Mix by category</h1><p>Unanswered questions from every round on this device, shuffled. Answers count towards their own sets too.</p>
   <h2>Categories</h2><div class="chips">${Object.entries(CATN).map(([k,v])=>`<button class="chip" data-c="${k}" aria-pressed="${mix.cats.includes(k)}">${esc(v)}</button>`).join('')}</div><p class="small mute">${mix.cats.length?'':'None picked means all eight. '}${n} available.</p>
   <h2>How many</h2><div class="chips">${[10,20,30,60].map(x=>`<button class="chip" data-s="${x}" aria-pressed="${mix.size===x}">${x}</button>`).join('')}</div>
   <button class="btn main" id="go"${n?'':' disabled'}>${n?`Start ${Math.min(n,mix.size)} questions`:'Nothing left to answer here'}</button>`;
@@ -131,8 +131,9 @@ V.sheet=()=>{index();const s=sheets()[route.k];if(!s)return go('sets');const qs=
   <h1>${esc(m?'Mix':CATN[s.cat])}</h1><p class="mute small">${m?'':esc(SETS[s.id].name)+', '+esc(SETS[s.id].roundName)+'. '}Leave blanks if you like, nothing is marked until you check.</p><p class="keys">Enter: next. Shift+Enter: back. Ctrl+Enter: check.</p>
   <ol class="qs">${qs.map((q,i)=>`<li data-i="${i}"><span class="no">${m?i+1:q.n}</span><div>${m?`<p class="where" style="margin:0 0 3px">${esc(CATN[q.c])}</p>`:''}<p class="q" id="q${i}">${esc(q.q)}</p>${picNote(q)}<input class="type" data-i="${i}" value="${esc(T[q.id]||'')}" aria-labelledby="q${i}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i<qs.length-1?'next':'done'}"></div></li>`).join('')}</ol>
   <button class="btn main" id="chk" style="margin-top:18px">Check answers</button>`;
+  const prog=()=>{$('#cnt').textContent=`${done()} of ${qs.length} filled in`;$('.top').style.setProperty('--p',done()/qs.length);};prog();
   const inp=[...app.querySelectorAll('input.type')];
-  inp.forEach((x,i)=>{x.oninput=()=>{const id=qs[i].id;if(x.value)T[id]=x.value;else delete T[id];$('#cnt').textContent=`${done()} of ${qs.length} filled in`;keepSoon();};
+  inp.forEach((x,i)=>{x.oninput=()=>{const id=qs[i].id;if(x.value)T[id]=x.value;else delete T[id];prog();keepSoon();};
     x.onkeydown=e=>{if(e.key!=='Enter'||e.isComposing)return;e.preventDefault();if(e.ctrlKey||e.metaKey)return chk();const n=inp[i+(e.shiftKey?-1:1)];if(n){n.focus();n.closest('li').scrollIntoView({block:'center'});}else if(!e.shiftKey){x.blur();$('#chk').focus();}};});
   const chk=()=>{clearTimeout(kT);s.shown=true;keep();go('mark',{k:s.k,ids:s.ids,name:title(s)});};
   $('#chk').onclick=chk;$('#stop').onclick=()=>{clearTimeout(kT);keep();leave();};
@@ -146,20 +147,20 @@ const typedOf=q=>mark(q)?S.marks[q.id].y||'':(typed()[q.id]||'').trim();
 const suggest=q=>check(typed()[q.id]||'',q)||(q.p?null:'m'); // a blank picture question waits for your call
 function cardHtml(q){const p=needsPic(q),r=p?null:mark(q),sg=p||r?null:suggest(q),y=typedOf(q),st=SETS[q.set],a=AREA[sub(q)],ch=S.subs[q.id]?.s,now=r||sg,ex=!!S.exported[q.id],wrong=now&&!right(now),pickd=!!S.cards[q.id]?.v||(r&&also().includes(r));
   const alts=q.alt.filter(x=>norm(x)!==norm(q.a)&&!norm(q.a).includes(norm(x)));
-  return`<article class="mk${p?' out':''}" data-id="${esc(q.id)}"><p class="where" style="margin-bottom:3px">${esc(CATN[q.c])} ${q.n}${sheets()[route.k]?.type==='mix'?`. ${esc(st.name)}`:''}</p><p class="q">${esc(q.q)}</p>${p?'<p class="pn">Picture needed. Left out of scores and cards.</p>':picNote(q)}
-  <div class="ans"><p class="a">${esc(q.a)}</p>${alts.length?`<p class="small mute">Also accept: ${alts.map(esc).join('; ')}</p>`:''}<p>${y?`You wrote: <b>${esc(y)}</b>`:'<span class="mute">You left this blank</span>'}</p></div>
+  return`<article class="mk${p?' out':''}" data-id="${esc(q.id)}"><div class="said"><p class="where" >${esc(CATN[q.c])} ${q.n}${sheets()[route.k]?.type==='mix'?`. ${esc(st.name)}`:''}</p><p class="q">${esc(q.q)}</p>${p?'<p class="pn">Picture needed. Left out of scores and cards.</p>':picNote(q)}
+  <div class="ans"><p class="a">${esc(q.a)}</p>${alts.length?`<p class="small mute">Also accept: ${alts.map(esc).join('; ')}</p>`:''}<p class="you">${y?`You wrote: <b>${esc(y)}</b>`:'<span class="mute">You left this blank</span>'}</p></div></div><div class="judge">
   ${p?'':`<div class="scale${r?' scored':''}" role="group" aria-label="Mark question ${q.n}">${ORDER.map((k,i)=>`<button class="${k}${r===k?' on':sg===k?' hint':''}" data-m="${k}" aria-pressed="${r===k}"><kbd>${i+1}</kbd>${MARK[k]}</button>`).join('')}</div>`}
-  <div class="tools"><button data-sub>${a?esc(a.c+': '+a.name):'No sub-domain'}${ch?' (changed)':''}</button>${p?'':`<button data-card${ex||wrong?' disabled':` aria-pressed="${pickd}"`}>${ex?'Already in Anki export':wrong?'Will be carded':pickd?'Carded, tap to undo':'Card this too'}</button>`}<button data-pic>${p?'Bring it back':'Picture needed'}</button></div></article>`;}
+  <div class="tools"><button data-sub>${a?esc(a.c+': '+a.name):'No sub-domain'}${ch?' (changed)':''}</button>${p?'':`<button data-card${ex||wrong?' disabled':` aria-pressed="${pickd}"`}>${ex?'Already in Anki export':wrong?'Will be carded':pickd?'Carded, tap to undo':'Card this too'}</button>`}<button data-pic>${p?'Bring it back':'Picture needed'}</button></div></div></article>`;}
 async function commit(L){const t=Date.now(); // [[question, mark]]
   for(const[q,r]of L){const y=mark(q)?S.marks[q.id].y:typedOf(q);S.marks[q.id]={r,t,...(y?{y}:{})};if(S.pics[q.id]?.v)S.pics[q.id]={v:false,t};}
   await tx(['marks','pics'],(m,p)=>{for(const[q]of L){m.put(S.marks[q.id],q.id);if(S.pics[q.id])p.put(S.pics[q.id],q.id);}}).then(()=>poke(8000)).catch(()=>toast('Could not save on this phone. Free up space, then back up.'));}
 let act=0;
 V.mark=()=>{index();const s=route.k?sheets()[route.k]:null;if(route.k&&!s)return go('sets');const ids=route.ids.filter(i=>Q[i]);if(!ids.length)return go('sets');
-  app.innerHTML=`<div class="top"><button id="stop">${s?'Stop':'Back'}</button><span class="small mute" id="cnt"></span></div><h1>${s?'Mark your answers':'Review'}</h1><p class="mute small">${esc((route.name||'').replace(/^mix/,'Mix'))}. ${s?'A dashed mark is the app’s guess. Change any that are off, then finish.':'Tap a mark to change it.'}</p>
+  app.innerHTML=`<div class="top"><button id="stop">${s?'Stop':'Back'}</button><span class="small mute" id="cnt"></span></div><h1>${s?'Mark your answers':'Review'}</h1><p class="mute small">${esc((route.name||'').replace(/^mix/,'Mix'))}. ${s?'An outlined mark is the app’s guess. Change any that are off, then finish.':'Tap a mark to change it.'}</p>
   <p class="keys">1 to 5: mark. ↑ ↓: move. C: card. D: sub-domain. P: picture needed. Enter: finish.</p>
   <div id="cards">${ids.map(i=>cardHtml(Q[i])).join('')}</div><button class="btn main" id="fin" style="margin-top:18px">${s?'Finish marking':'Done'}</button>`;
   const el=id=>app.querySelector(`[data-id="${CSS.escape(id)}"]`);
-  const cnt=()=>{const c=counts(ids.map(i=>Q[i]));$('#cnt').textContent=s?`${c.n+c.pic} of ${ids.length} marked`:`${c.right} of ${c.n} right`;};
+  const cnt=()=>{const c=counts(ids.map(i=>Q[i]));$('#cnt').textContent=s?`${c.n+c.pic} of ${ids.length} marked`:`${c.right} of ${c.n} right`;$('.top').style.setProperty('--p',s?(c.n+c.pic)/ids.length:0);};
   const setAct=(i,sc)=>{act=Math.max(0,Math.min(ids.length-1,i));app.querySelectorAll('.mk.act').forEach(x=>x.classList.remove('act'));const e=el(ids[act]);e.classList.add('act');if(sc)e.scrollIntoView({block:'nearest'});};
   const redraw=id=>{const e=el(id),f=document.activeElement,k=e.contains(f)?['data-m','data-sub','data-card','data-pic'].find(a=>f.hasAttribute(a)):null,v=k&&f.getAttribute(k);e.outerHTML=cardHtml(Q[id]);if(k)el(id).querySelector(`[${k}${v?`="${v}"`:''}]`)?.focus({preventScroll:true});cnt();setAct(ids.indexOf(id));};
   const doMark=(id,r)=>{commit([[Q[id],r]]);redraw(id);};
@@ -190,7 +191,7 @@ function pickSub(q){return new Promise(ok=>{const d=$('#dlg'),cur=sub(q),done=v=
 V.done=()=>{index();const s=route.sh;if(!s)return go('sets');const c=counts(route.ids.map(i=>Q[i]).filter(Boolean)),left=pool(s).length;let nx=null;
   if(left)nx=[`Next ${Math.min(left,size()||left)} questions`,s];
   else if(s.type==='set'){const cs=[...new Set(SETS[s.id].q.map(q=>q.c))],i=cs.indexOf(s.cat),n=[...cs.slice(i+1),...cs.slice(0,i)].find(k=>pool({type:'set',id:s.id,cat:k}).length);if(n)nx=[`Next: ${CATN[n]}`,{type:'set',id:s.id,cat:n}];}
-  app.innerHTML=`<h1 style="margin-top:18px">${c.right} of ${c.n} right</h1><p class="mute">${esc(title(s))}</p>${bar(c)}${KEY}<p>${tally(c)}.${c.pic?` ${pl(c.pic,'picture question')} left out.`:''}</p>
+  app.innerHTML=`<h1>${c.right} of ${c.n} right</h1><p class="mute">${esc(title(s))}</p>${bar(c)}${KEY}<p>${tally(c)}.${c.pic?` ${pl(c.pic,'picture question')} left out.`:''}</p>
   ${nx?`<button class="btn main" id="nx">${esc(nx[0])}</button>`:''}<button class="btn" id="rv">Look at these again</button>${s.type==='set'?`<button class="btn" data-go="set" data-id="${esc(s.id)}">Back to the set</button>`:'<button class="btn" data-go="mix">Another mix</button>'}<button class="btn" data-go="results">Results and Anki export</button>`;
   if(nx)$('#nx').onclick=()=>s.type==='mix'?open_('mix'):start(nx[1]);
   $('#rv').onclick=()=>go('mark',{ids:route.ids,back:s.type==='set'?s.id:null,name:title(s)});
@@ -219,14 +220,14 @@ V.results=()=>{const rs=index();if(!rs.length)return go('sets');const c=counts(O
   const f=x=>x<.95?'less than once':x<1.5?'about once':'about '+Math.round(x)+' times';
   const list=(k,arr,fn,n)=>arr.slice(0,openAll[k]?999:n).map(fn).join('')+(arr.length>n?`<button class="link" data-more="${k}">${openAll[k]?'Show fewer':`Show all ${arr.length}`}</button>`:'');
   const nx=toExport().length;
-  app.innerHTML=`<h1>${pct(c)} right</h1><p>${c.right} right out of ${c.n} answered. ${tally(c)}.</p>${bar(c)}${KEY}
+  app.innerHTML=`<h1>${pct(c)} right</h1><p>${c.right} right out of ${c.n} answered. ${tally(c)}.</p>${bar(c)}${KEY}<div class="cols flip"><div>
   <h2>Low-hanging fruit</h2><p class="small mute">Comes up often in WQC and OQL, looks easy, small to learn, and you've slipped on it more than once.</p>${fruit.length?list('f',fruit,o=>`<div class="area"><b>${esc(o.name)}</b><span class="small mute">${esc(o.cat)}</span><p class="small" style="margin:4px 0 0">${tally({...o,g:0})}${o.easy?`, ${o.easy} of them easy-looking`:''}. Comes up ${f(o.per)} a championship. ${['','Small','Medium-sized','Large'][Math.round(o.z)]} area.</p></div>`,5):'<p>Nothing yet. An area needs at least two slips.</p>'}
   <h2>Weak spots</h2>${weak.length?list('w',weak,o=>`<div class="area"><div class="row"><b>${esc(o.name)}</b><span class="n small">${o.right} of ${o.n} right</span></div><span class="small mute">${esc(o.cat)}${o.sub?', '+esc(o.group):''}</span>${bar(o)}</div>`,8):`<p>Areas are listed after ${MINA} answers.</p>`}
-  ${thin?`<p class="small mute" style="margin-top:10px">${pl(thin,'more area')} with fewer than ${MINA} answers. Finer sub-domains split out at ${FINE}.</p>`:''}
-  <h2>By category</h2>${Object.entries(CATN).map(([k,n])=>{const x=counts(Object.values(Q).filter(q=>q.c===k));return`<div class="score"><div class="row"><span>${esc(n)}</span><span class="n">${x.n?`${x.right} of ${x.n}, ${pct(x)}`:'Not started'}</span></div>${bar(x)}</div>`;}).join('')}
+  ${thin?`<p class="small mute" style="margin-top:10px">${pl(thin,'more area')} with fewer than ${MINA} answers. Finer sub-domains split out at ${FINE}.</p>`:''}</div>
+  <div><h2>By category</h2>${Object.entries(CATN).map(([k,n])=>{const x=counts(Object.values(Q).filter(q=>q.c===k));return`<div class="score"><div class="row"><span>${esc(n)}</span><span class="n">${x.n?`${x.right} of ${x.n}, ${pct(x)}`:'Not started'}</span></div>${bar(x)}</div>`;}).join('')}
   <h2>Anki</h2><p>${nx?`${pl(nx,'question')} ready to export.`:'Nothing new to export.'} Everything you got wrong is carded, plus any right answer you tapped Card on.</p>
   <p class="small mute" style="margin-bottom:6px">Also card every:</p><div class="chips">${['s','l'].map(k=>`<button class="chip" data-also="${k}" aria-pressed="${also().includes(k)}">${MARK[k]}</button>`).join('')}</div>
-  <button class="btn main" id="ex"${nx?'':' disabled'}>Export for Anki</button>${S.meta.lastExport?.ids?.length?'<button class="link" id="re">Send the last export file again</button>':''}`;
+  <button class="btn main" id="ex"${nx?'':' disabled'}>Export for Anki</button>${S.meta.lastExport?.ids?.length?'<button class="link" id="re">Send the last export file again</button>':''}</div></div>`;
   app.querySelectorAll('[data-also]').forEach(b=>b.onclick=()=>{const k=b.dataset.also,a=also();S.meta.also=a.includes(k)?a.filter(x=>x!==k):[...a,k];put('meta','also',S.meta.also);const y=scrollY;V.results();scrollTo(0,y);});
   app.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{openAll[b.dataset.more]=!openAll[b.dataset.more];V.results();});
   $('#ex').onclick=exportAnki;if($('#re'))$('#re').onclick=()=>save(...ankiFile(S.meta.lastExport.ids.map(i=>Q[i]).filter(Boolean),S.meta.lastExport.t));
@@ -256,7 +257,7 @@ V.data=()=>{const rs=index(),n=Object.values(S.marks).filter(m=>m.r).length;
   ${syncHtml()}
   <h2>Backup</h2><p>${n?`${pl(n,'answer')} saved. ${S.meta.backup?`Last backup ${new Date(S.meta.backup).toLocaleDateString()}.`:'Not backed up yet.'}`:'Nothing to back up yet.'}</p>
   <button class="btn" id="bk"${n||Object.keys(S.pics).length?'':' disabled'}>Back up progress</button><button class="btn" id="rs">Restore a backup</button>
-  <p class="small mute" style="margin-top:8px">The backup holds your marks, card picks and sub-domain changes${Object.values(S.subs).filter(x=>x.s).length?` (${Object.values(S.subs).filter(x=>x.s).length})`:''}, not the questions. Restoring adds to what's here and keeps the newer mark where both have one.</p><p class="small mute" id="ver">Version 3</p>`;
+  <p class="small mute" style="margin-top:8px">The backup holds your marks, card picks and sub-domain changes${Object.values(S.subs).filter(x=>x.s).length?` (${Object.values(S.subs).filter(x=>x.s).length})`:''}, not the questions. Restoring adds to what's here and keeps the newer mark where both have one.</p><p class="small mute" id="ver">Version 5</p>`;
   $('#load').onclick=$('#rs').onclick=pick;syncWire();
   $('#bk').onclick=async()=>{const t=Date.now(),o={format:'quizsheet-backup',v:1,t,marks:S.marks,pics:S.pics,exported:S.exported,subs:S.subs,cards:S.cards,lastExport:S.meta.lastExport||null};
     if(await save(`quizsheet_backup_${stamp(t)}.json`,JSON.stringify(o),'application/json')){S.meta.backup=t;put('meta','backup',t);toast('Backup saved');render();}};
