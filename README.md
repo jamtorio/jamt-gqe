@@ -13,12 +13,16 @@ There are no questions in this repository. Load them from a file on each device.
 1. On GitHub, create a fine-grained personal access token. Under account permissions, set **Gists** to **Read and write**. Nothing else is needed.
 2. In the app, open **Files**, paste the token and tap **Turn on sync**. Do the first device, then the others.
 
-Marks, picture flags and export history are kept in a secret gist. Questions and typed answers are never sent. If two devices marked the same question, the later mark wins.
+Marks, picture flags, sub-domain changes, card picks and export history are kept in a secret gist. Questions and typed answers are never sent. If two devices marked the same question, the later mark wins.
 
 A secret gist is unlisted, not private: anyone with its link can read the marks. The token stays on each device. If you lose a device, delete the token on GitHub.
 
-Turning sync off keeps your marks. To erase the synced copy, delete the gist called "Quiz sheet sync" on GitHub
+Turning sync off keeps your marks. To erase the synced copy, delete the gist called "Quiz sheet sync" on GitHub.
 
-## Updates
-Replace the files here, then close and reopen the app twice on each device. Your answers stay. 
+## Update
+Replace the files here, then close and reopen the app twice on each device. Your answers stay.
 If you change the code yourself, also raise the number in `V` at the top of `sw.js`.
+
+## Keys
+- Answering: **Enter** next question, **Shift+Enter** previous, **Ctrl+Enter** check the page.
+- Marking: **1** solid, **2** educated guess, **3** lucky stab, **4** almost had it, **5** missed. **↑ ↓** move, **C** card it, **D** change the sub-domain, **P** picture needed, **Enter** finish the page.
